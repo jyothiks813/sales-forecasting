@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Forecasting Dashboard | Machine Learning Analytics</title>
+    
+    <!-- Meta tags for SEO & Project -->
+    <meta name="description" content="Professional Machine Learning Based Sales Prediction and Forecasting Dashboard built with Flask, Random Forest, and Chart.js.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="app-wrapper">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div>
+                    <h2 class="brand-title">Sales Forecast</h2>
+                    <span class="brand-badge">ML System</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <span class="nav-section-label">Navigation</span>
+                <a href="#dashboard" class="nav-link active" id="navDashboard">
+                    <i class="fas fa-th-large"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#sales-analysis" class="nav-link" id="navAnalysis">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Sales Analysis</span>
+                </a>
+                <a href="#forecast-section" class="nav-link" id="navForecast">
+                    <i class="fas fa-wand-magic-sparkles"></i>
+                    <span>Forecast</span>
+                </a>
+                <a href="#model-performance" class="nav-link" id="navModel">
+                    <i class="fas fa-microchip"></i>
+                    <span>Model Performance</span>
+                </a>
+                <a href="#about-project" class="nav-link" id="navAbout">
+                    <i class="fas fa-circle-info"></i>
+                    <span>About Project</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="model-status-chip">
+                    <div class="status-dot"></div>
+                    <div class="status-info">
+                        <span class="status-title">Model: Random Forest</span>
+                        <span class="status-sub">Status: Active & Loaded</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle Navigation">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <div class="header-title-group">
+                        <h1>Sales Forecasting Dashboard</h1>
+                        <p>Machine Learning Based Sales Prediction System</p>
+                    </div>
+                </div>
+
+                <div class="header-actions">
+                    <span class="badge-tag">
+                        <i class="fas fa-database"></i>
+                        <span>{{ total_records }} Sales Records</span>
+                    </span>
+                    <a href="/download-forecast" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.8rem;" id="headerDownloadBtn">
+                        <i class="fas fa-download"></i>
+                        <span>Export Forecast</span>
+                    </a>
+                </div>
+            </header>
+
+            <!-- Content Body -->
+            <main class="content-body">
+                
+                <!-- System Flash Alerts -->
+                {% if error_message %}
+                <div class="alert alert-danger">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <div>
+                        <strong>System Notice:</strong> {{ error_message }}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- =======================================================
+                     1. DASHBOARD SUMMARY KPI CARDS
+                     ======================================================= -->
+                <section id="dashboard" class="section-container">
+                    <div class="kpi-grid">
+                        <!-- Total Sales Card -->
+                        <div class="kpi-card emerald">
+                            <div class="kpi-icon">
+                                <i class="fas fa-sack-dollar"></i>
+                            </div>
+                            <div class="kpi-content">
+                                <span class="kpi-label">Total Sales</span>
+                                <span class="kpi-value">${{ "{:,.2f}".format(kpi.total_sales) }}</span>
+                                <span class="kpi-subtitle">Cumulative revenue</span>
+                            </div>
+                        </div>
+
+                        <!-- Average Monthly Sales Card -->
+                        <div class="kpi-card indigo">
+                            <div class="kpi-icon">
+                                <i class="fas fa-calendar-days"></i>
+                            </div>
+                            <div class="kpi-content">
+                                <span class="kpi-label">Avg Monthly Sales</span>
+                                <span class="kpi-value">${{ "{:,.2f}".format(kpi.avg_monthly_sales) }}</span>
+                                <span class="kpi-subtitle">Across {{ kpi.total_months }} recorded months</span>
+                            </div>
+                        </div>
+
+                        <!-- Best Sales Month Card -->
+                        <div class="kpi-card amber">
+                            <div class="kpi-icon">
+                                <i class="fas fa-trophy"></i>
+                            </div>
+                            <div class="kpi-content">
+                                <span class="kpi-label">Best Sales Month</span>
+                                <span class="kpi-value">{{ kpi.best_month_name }}</span>
+                                <span class="kpi-subtitle">Peak: ${{ "{:,.2f}".format(kpi.best_month_sales) }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Model R² Score Card -->
+                        <div class="kpi-card cyan">
+                            <div class="kpi-icon">
+                                <i class="fas fa-bullseye"></i>
+                            </div>
+                            <div class="kpi-content">
+                                <span class="kpi-label">Model R² Score</span>
+                                <span class="kpi-value">{{ "{:.4f}".format(metrics.r2_score) }}</span>
+                                <span class="kpi-subtitle">Random Forest Regressor</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Historical Sales Trend Chart -->
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">
+                                <i class="fas fa-chart-area"></i>
+                                <span>Monthly Sales Trend</span>
+                            </div>
+                            <span class="badge-tag">Historical Data</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container large">
+                                <canvas id="monthlySalesChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+
+                <!-- =======================================================
+                     2. PREDICTION & 6-MONTH FORECAST SECTION
+                     ======================================================= -->
+                <section id="forecast-section" class="section-container">
+                    <div class="section-header">
+                        <div>
+                            <h2 class="section-title">
+                                <i class="fas fa-wand-magic-sparkles"></i>
+                                <span>Sales Prediction & 6-Month Forecasting</span>
+                            </h2>
+                            <p class="section-desc">Estimate revenue for any target period using historical lags or view automated recursive 6-month projections.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid-1-2">
+                        <!-- Prediction Form Card -->
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <i class="fas fa-calculator"></i>
+                                    <span>Single Month Predictor</span>
+                                </div>
+                                <button type="button" class="btn btn-secondary" id="btnQuickFill" style="padding: 4px 10px; font-size: 0.75rem;" title="Fill with latest dataset lag values">
+                                    <i class="fas fa-bolt"></i> Quick Fill
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div id="formAlertContainer"></div>
+
+                                <form id="predictionForm" method="POST" action="/predict">
+                                    <div class="form-grid">
+                                        <!-- Year -->
+                                        <div class="form-group">
+                                            <label class="form-label" for="year">
+                                                Year <span class="required">*</span>
+                                            </label>
+                                            <div class="input-wrapper">
+                                                <i class="fas fa-calendar"></i>
+                                                <input type="number" id="year" name="year" class="form-control" value="{{ latest_data.next_year }}" required min="2000" max="2100">
+                                            </div>
+                                        </div>
+
+                                        <!-- Month -->
+                                        <div class="form-group">
+                                            <label class="form-label" for="month">
+                                                Month (1-12) <span class="required">*</span>
+                                            </label>
+                                            <div class="input-wrapper">
+                                                <i class="fas fa-calendar-day"></i>
+                                                <input type="number" id="month" name="month" class="form-control" value="{{ latest_data.next_month }}" min="1" max="12" required>
+                                            </div>
+                                        </div>
+
+                                        <!-- Quarter (Auto calculated) -->
+                                        <div class="form-group full-width">
+                                            <label class="form-label" for="quarter">
+                                                Quarter (Auto Calculated)
+                                            </label>
+                                            <div class="input-wrapper">
+                                                <i class="fas fa-clock-rotate-left"></i>
+                                                <input type="number" id="quarter" name="quarter" class="form-control" value="{{ latest_data.next_quarter }}" readonly>
+                                            </div>
+                                            <span class="form-hint">Quarter is dynamically derived from Month (Q1: Jan-Mar, Q2: Apr-Jun, etc.)</span>
+                                        </div>
+
+                                        <!-- Lag 1 -->
+                                        <div class="form-group full-width">
+                                            <label class="form-label" for="lag_1">
+                                                Previous Month Sales (Lag 1) <span class="required">*</span>
+                                            </label>
+                                            <div class="input-wrapper">
+                                                <i class="fas fa-dollar-sign"></i>
+                                                <input type="number" step="0.01" id="lag_1" name="lag_1" class="form-control" value="{{ latest_data.lag_1 }}" placeholder="e.g. 55000.00" required>
+                                            </div>
+                                        </div>
+
+                                        <!-- Lag 2 -->
+                                        <div class="form-group">
+                                            <label class="form-label" for="lag_2">
+                                                Sales 2 Months Ago (Lag 2) <span class="required">*</span>
+                                            </label>
+                                            <div class="input-wrapper">
+                                                <i class="fas fa-dollar-sign"></i>
+                                                <input type="number" step="0.01" id="lag_2" name="lag_2" class="form-control" value="{{ latest_data.lag_2 }}" placeholder="e.g. 48000.00" required>
+                                            </div>
+                                        </div>
+
+                                        <!-- Lag 3 -->
+                                        <div class="form-group">
+                                            <label class="form-label" for="lag_3">
+                                                Sales 3 Months Ago (Lag 3) <span class="required">*</span>
+                                            </label>
+                                            <div class="input-wrapper">
+                                                <i class="fas fa-dollar-sign"></i>
+                                                <input type="number" step="0.01" id="lag_3" name="lag_3" class="form-control" value="{{ latest_data.lag_3 }}" placeholder="e.g. 42000.00" required>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-actions">
+                                        <button type="submit" class="btn btn-primary" id="predictSubmitBtn" style="width: 100%;">
+                                            <i class="fas fa-sparkles"></i>
+                                            <span>Predict Sales</span>
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <!-- Prediction Result Box -->
+                                <div id="predictionResult" class="prediction-result-card" style="display: none; margin-top: 20px;">
+                                    <span class="prediction-badge">
+                                        <i class="fas fa-circle-check"></i> Predicted Sales
+                                    </span>
+                                    <div class="prediction-value" id="predictedValueText">$0.00</div>
+                                    <p class="prediction-sub">Estimated revenue generated by Random Forest Regression model.</p>
+                                    <div class="prediction-meta" id="predictionMetaPeriod">
+                                        Period: Next Month
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 6-Month Forecast Overview & Chart -->
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <i class="fas fa-chart-line"></i>
+                                    <span>6-Month Sales Forecast</span>
+                                </div>
+                                <a href="/download-forecast" class="btn btn-success" style="padding: 6px 14px; font-size: 0.78rem;" id="btnDownloadCsv">
+                                    <i class="fas fa-file-csv"></i> Download Forecast CSV
+                                </a>
+                            </div>
+                            <div class="card-body" style="display: flex; flex-direction: column; gap: 20px;">
+                                <!-- Forecast Dual Line Chart -->
+                                <div class="chart-container" style="min-height: 240px;">
+                                    <canvas id="forecastChart"></canvas>
+                                </div>
+
+                                <!-- Forecast Data Table -->
+                                <div class="table-responsive">
+                                    <table class="custom-table" id="forecastTable">
+                                        <thead>
+                                            <tr>
+                                                <th>Period</th>
+                                                <th>Year</th>
+                                                <th>Month</th>
+                                                <th>Quarter</th>
+                                                <th>Forecasted Sales</th>
+                                                <th>Confidence</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for row in forecast_table %}
+                                            <tr>
+                                                <td><span class="table-badge forecast">{{ row.Date }}</span></td>
+                                                <td>{{ row.Year }}</td>
+                                                <td>Month {{ row.Month }}</td>
+                                                <td>Q{{ row.Quarter }}</td>
+                                                <td class="table-amount">${{ "{:,.2f}".format(row['Forecasted Sales']) }}</td>
+                                                <td><span style="color: var(--success); font-size: 0.8rem;"><i class="fas fa-check-circle"></i> High</span></td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+
+                <!-- =======================================================
+                     3. SALES ANALYSIS SECTION
+                     ======================================================= -->
+                <section id="sales-analysis" class="section-container">
+                    <div class="section-header">
+                        <div>
+                            <h2 class="section-title">
+                                <i class="fas fa-chart-pie"></i>
+                                <span>Sales Analysis & Trends</span>
+                            </h2>
+                            <p class="section-desc">Historical sales breakdowns across temporal horizons and product categories.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid-3">
+                        <!-- Yearly Sales Comparison -->
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <i class="fas fa-calendar-check"></i>
+                                    <span>Yearly Comparison</span>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="yearlySalesChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quarterly Breakdown -->
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <i class="fas fa-chart-pie"></i>
+                                    <span>Quarterly Breakdown</span>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="quarterlySalesChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Category Sales (Optional / Conditional) -->
+                        <div class="card" id="categoryCardWrapper">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <i class="fas fa-tags"></i>
+                                    <span>Category Distribution</span>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="categorySalesChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+
+                <!-- =======================================================
+                     4. MODEL PERFORMANCE & FEATURE IMPORTANCE
+                     ======================================================= -->
+                <section id="model-performance" class="section-container">
+                    <div class="section-header">
+                        <div>
+                            <h2 class="section-title">
+                                <i class="fas fa-microchip"></i>
+                                <span>Model Performance & Explainability</span>
+                            </h2>
+                            <p class="section-desc">Evaluation metrics and feature contribution weights extracted from the trained Random Forest model.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <!-- Performance Metrics -->
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <i class="fas fa-gauge-high"></i>
+                                    <span>Evaluation Metrics</span>
+                                </div>
+                                <span class="badge-tag">Test Dataset</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="metrics-row">
+                                    <div class="metric-box">
+                                        <span class="metric-box-title">MAE</span>
+                                        <span class="metric-box-val">{{ "{:,.2f}".format(metrics.mae) }}</span>
+                                        <span class="metric-box-desc">Mean Absolute Error</span>
+                                    </div>
+                                    <div class="metric-box">
+                                        <span class="metric-box-title">RMSE</span>
+                                        <span class="metric-box-val">{{ "{:,.2f}".format(metrics.rmse) }}</span>
+                                        <span class="metric-box-desc">Root Mean Squared Error</span>
+                                    </div>
+                                    <div class="metric-box">
+                                        <span class="metric-box-title">R² Score</span>
+                                        <span class="metric-box-val">{{ "{:.4f}".format(metrics.r2_score) }}</span>
+                                        <span class="metric-box-desc">Coeff. of Determination</span>
+                                    </div>
+                                </div>
+
+                                <div class="metric-definitions">
+                                    <div class="definition-item">
+                                        <span class="definition-term"><i class="fas fa-info-circle"></i> MAE (Mean Absolute Error)</span>
+                                        <p class="definition-text">Measures the average magnitude of prediction errors in the same units as the target variable (Sales).</p>
+                                    </div>
+                                    <div class="definition-item">
+                                        <span class="definition-term"><i class="fas fa-info-circle"></i> RMSE (Root Mean Squared Error)</span>
+                                        <p class="definition-text">Penalizes larger prediction errors more severely by squaring discrepancies before averaging.</p>
+                                    </div>
+                                    <div class="definition-item">
+                                        <span class="definition-term"><i class="fas fa-info-circle"></i> R² (Coefficient of Determination)</span>
+                                        <p class="definition-text">Quantifies the proportion of variance in monthly sales explained by the independent feature lags.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Feature Importance Chart -->
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <i class="fas fa-ranking-star"></i>
+                                    <span>Feature Importance</span>
+                                </div>
+                                <span class="badge-tag">Random Forest Weights</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="featureImportanceChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+
+                <!-- =======================================================
+                     5. ABOUT PROJECT SECTION
+                     ======================================================= -->
+                <section id="about-project" class="section-container">
+                    <div class="section-header">
+                        <div>
+                            <h2 class="section-title">
+                                <i class="fas fa-circle-info"></i>
+                                <span>About Project</span>
+                            </h2>
+                            <p class="section-desc">Machine Learning project overview, problem statement, architecture, and technology stack.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="about-grid">
+                                <div>
+                                    <div class="info-block">
+                                        <h3 class="info-title"><i class="fas fa-folder-open"></i> Project Title</h3>
+                                        <p class="info-desc"><strong>Sales Forecasting Using Machine Learning</strong></p>
+                                    </div>
+
+                                    <div class="info-block">
+                                        <h3 class="info-title"><i class="fas fa-triangle-exclamation"></i> Problem Statement</h3>
+                                        <p class="info-desc">Businesses need accurate sales forecasts to support inventory planning, strategic business decisions, and effective resource management. Traditional rule-based forecasting fails to capture dynamic seasonal shifts and non-linear patterns.</p>
+                                    </div>
+
+                                    <div class="info-block">
+                                        <h3 class="info-title"><i class="fas fa-bullseye"></i> Objective</h3>
+                                        <p class="info-desc">Predict future sales and evaluate trends using historical sales data transformed into chronological lag features with Machine Learning regression ensembles.</p>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="info-block">
+                                        <h3 class="info-title"><i class="fas fa-brain"></i> Machine Learning Algorithm</h3>
+                                        <p class="info-desc"><strong>Random Forest Regression</strong> (Ensemble of decision trees minimizing mean squared error).</p>
+                                    </div>
+
+                                    <div class="info-block">
+                                        <h3 class="info-title"><i class="fas fa-sliders"></i> Input Features</h3>
+                                        <div class="tags-list">
+                                            <span class="tag-item primary">Year</span>
+                                            <span class="tag-item primary">Month</span>
+                                            <span class="tag-item primary">Quarter</span>
+                                            <span class="tag-item success">Lag_1 (Prev Month)</span>
+                                            <span class="tag-item success">Lag_2 (2 Mos Ago)</span>
+                                            <span class="tag-item success">Lag_3 (3 Mos Ago)</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="info-block">
+                                        <h3 class="info-title"><i class="fas fa-layer-group"></i> Technologies Used</h3>
+                                        <div class="tags-list">
+                                            <span class="tag-item">Python</span>
+                                            <span class="tag-item">Flask</span>
+                                            <span class="tag-item">Pandas</span>
+                                            <span class="tag-item">NumPy</span>
+                                            <span class="tag-item">Scikit-Learn</span>
+                                            <span class="tag-item">HTML5</span>
+                                            <span class="tag-item">CSS3</span>
+                                            <span class="tag-item">JavaScript</span>
+                                            <span class="tag-item">Chart.js</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+
+            <!-- Application Footer -->
+            <footer class="app-footer">
+                <div class="footer-credits">
+                    <span>Sales Forecasting System</span>
+                    <span>•</span>
+                    <span class="highlight">Machine Learning Project</span>
+                </div>
+                <div>
+                    <span>Random Forest Regression • Powered by Flask & Scikit-Learn</span>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Pass backend structured data to Javascript -->
+    <script>
+        window.DASHBOARD_DATA = {{ chart_payload | tojson | safe }};
+    </script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
